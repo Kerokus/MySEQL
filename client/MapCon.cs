@@ -109,6 +109,8 @@ namespace myseq
         private readonly Pen YellowPen = new Pen(new SolidBrush(Color.Yellow));
         private readonly Pen PurplePen = new Pen(new SolidBrush(Color.Purple));
         private readonly Pen PinkPen = new Pen(new SolidBrush(Color.Fuchsia));
+        private readonly Pen OrangePen = new Pen(new SolidBrush(Color.Orange));
+        private readonly Pen SpawnPointPen = new Pen(new SolidBrush(Color.LightGray));
         private readonly Pen PCBorder = new Pen(new SolidBrush(Settings.Default.PCBorderColor));
 
         private MainForm f1;          // Caution: this may be null
@@ -394,13 +396,18 @@ namespace myseq
 
                 if (!eq.Zoning)
                 {
+                    // Spawn points first: they are static reference marks, so anything live -- the
+                    // player, mobs, ground items, corpses -- draws over them rather than under.
+                    // Drawn last, a cross punched a hole through the dot of any mob standing on its
+                    // own spawn point, which is precisely where a freshly respawned mob is.
+                    DrawSpawntimers(drawOpts);
+
                     if ((drawOpts & DrawOptions.Player) != DrawOptions.None)
                     {
                         DrawGamer(playerF, SpawnSize, SpawnSizeOffset, drawOpts);
                     }
                     DrawSpawns(drawOpts, pX, pY, pZ, playerF);
                     DrawGroundItems(drawOpts, pZ);
-                    DrawSpawntimers(drawOpts);
                     SmoothMode();
                     DrawCorpses(drawOpts, pZ);
                 }
@@ -2369,8 +2376,6 @@ namespace myseq
 
                     // Draw Spawn Timers
 
-                    Pen pen = new Pen(new SolidBrush(Color.LightGray));
-
                     foreach (Spawntimer st in eq.MobsTimers.GetRespawned().Values)
                     {
                         if (st.Zone == eq.Shortname)
@@ -2381,9 +2386,9 @@ namespace myseq
 
                             var checkTimer = st.SecondsUntilSpawn(DateTime.Now);
 
-                            var canDraw = false;
+                            var canDraw = true;
 
-                            CheckTimer(ref pen, checkTimer, ref canDraw);
+                            Pen pen = TimerPen(checkTimer);
 
                             // if depth filter on make adjustments to spawn points
                             canDraw = CheckDepthFilter(minZ, maxZ, st, canDraw);
@@ -2463,39 +2468,33 @@ namespace myseq
             return grounditemInfo.ToString();
         }
 
-        private void CheckTimer(ref Pen pen, int checkTimer, ref bool canDraw)
+        // Colour for a single spawn point's countdown.
+        //
+        // This returns a pen per point. It used to take one pen by ref that was created ONCE
+        // outside the draw loop and only ever assigned to, never reset -- so the first point
+        // inside 120s recoloured every point drawn after it in that frame. Worst of all, a point
+        // inside 30s assigns only on the flash tick, so on the off-tick the whole downstream run
+        // fell back to the previous colour: entire areas blinked in lockstep as if they were all
+        // 30 seconds from spawning, when only one of them had actually been killed.
+        private Pen TimerPen(int checkTimer)
         {
-            if (checkTimer == 0)
-                canDraw = true;
-
-            if (checkTimer > 0)
+            if (checkTimer <= 0 || checkTimer >= 120)
             {
-                canDraw = true;
-                // Set Pen Colors
-                if (checkTimer < 30)
-
-                {
-                    if (flash)
-                    {
-                        pen = RedPen;
-                    }
-                }
-                else if (checkTimer < 60)
-
-                {
-                    pen = RedPen;
-                }
-                else if (checkTimer < 90)
-
-                {
-                    pen = new Pen(new SolidBrush(Color.Orange));
-                }
-                else if (checkTimer < 120)
-
-                {
-                    pen = YellowPen;
-                }
+                return SpawnPointPen;
             }
+
+            if (checkTimer < 30)
+            {
+                // Imminent: blink by alternating with the frame's flash phase.
+                return flash ? RedPen : SpawnPointPen;
+            }
+
+            if (checkTimer < 60)
+            {
+                return RedPen;
+            }
+
+            return checkTimer < 90 ? OrangePen : YellowPen;
         }
 
         private void GetGamerPoint()
