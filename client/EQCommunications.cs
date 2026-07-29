@@ -34,6 +34,33 @@ namespace Structures
 
         private int numProcessed; // No. of Packets already processed
 
+        private int spawnsThisUpdate;     // Spawn packets delivered by the update being assembled
+
+        // A truncated update must not drive the two-strike eviction in EQData.CheckMobs(): every
+        // spawn missing from it takes a strike, so two short updates in a row evict live mobs
+        // wholesale. They then re-register at whatever position they had roamed to, minting bogus
+        // spawn points and wrecking the respawn timers.
+        private const int MinMobsForSweepGuard = 20;
+
+        // Sizes of the last few completed updates that actually carried spawns. "Is this update
+        // truncated?" is judged against the recent peak rather than a forced-sweep counter: an
+        // earlier attempt forced a sweep after 3 consecutive skips, which under chronic truncation
+        // guaranteed a mass eviction every 4th update -- the very thing the guard exists to
+        // prevent. A rolling window self-heals instead: if the zone genuinely shrinks, the old peak
+        // ages out within RecentWindow updates and sweeps resume on their own.
+        //
+        // Empty updates must never enter this window. Recording them was the whole failure: the
+        // server routinely returns a run of updates carrying no spawns at all (it reads nothing
+        // while the game rebuilds its spawn manager), RecentWindow of those in a row drove the peak
+        // to 0, the "expected < MinMobsForSweepGuard" escape hatch then fired, and the very next
+        // sweep evicted the entire zone. The log shows that shape 40 times over -- exactly ten
+        // "sweep SKIPPED ... delivered 0" lines followed by "sweep EVICTED 336 spawns".
+        private const int RecentWindow = 10;
+
+        private readonly int[] recentDelivered = new int[RecentWindow];
+
+        private int recentIndex;
+
         private readonly byte[] incompletebuffer = new byte[2048];
 
         private readonly EQData eq;
@@ -288,6 +315,8 @@ namespace Structures
 
                 case PacketType.Spawn:
 
+                    spawnsThisUpdate++;
+
                     eq.ProcessSpawns(si, update_hidden);
 
                     break;
@@ -373,11 +402,79 @@ namespace Structures
             else
             {
                 // Finished proceessing the request
+                var delivered = spawnsThisUpdate;
+
                 FinalizeProcess();
 
-                eq.CheckMobs(f1.SpawnList, f1.GroundItemList);
+                // Always reconcile: ground items age, rows queued for removal are dropped, and the
+                // spawn timers get their end-of-update commit. Only the two-strike eviction of
+                // spawns missing from this update is gated -- skipping the whole call meant spawns
+                // seen during a truncated update sat uncommitted in the timer's pending list and
+                // were then committed as one oversized batch, which the burst filter threw away.
+                eq.CheckMobs(f1.SpawnList, f1.GroundItemList, SweepIsSafe(delivered));
+
                 f1.MapConInvalidate();
             }
+        }
+
+        // Decide whether this update is complete enough to expire missing spawns from.
+        private bool SweepIsSafe(int delivered)
+        {
+            // Zoning legitimately swaps the whole spawn list, so the new zone's smaller update
+            // must still be allowed to retire the old zone's mobs.
+            if (eq.Zoning)
+            {
+                RecordDelivered(delivered);
+                return true;
+            }
+
+            // An update carrying no spawns says nothing about which mobs are still there, so it
+            // neither sweeps nor enters the window -- see the RecentWindow comment. (With nothing
+            // tracked there is nothing to protect, so let it through and keep the guard quiet.)
+            if (delivered == 0)
+            {
+                if (eq.MobCount == 0)
+                {
+                    return true;
+                }
+
+                eq.MobsTimers.Note($"sweep SKIPPED: update carried no spawns at all, {eq.MobCount} tracked");
+                return false;
+            }
+
+            var expected = RecentPeak();
+
+            RecordDelivered(delivered);
+
+            if (expected < MinMobsForSweepGuard || delivered * 2 >= expected)
+            {
+                return true;
+            }
+
+            eq.MobsTimers.Note($"sweep SKIPPED: update delivered {delivered} spawns, recent peak "
+                               + $"{expected}, {eq.MobCount} tracked - treating it as truncated");
+            return false;
+        }
+
+        private void RecordDelivered(int delivered)
+        {
+            recentDelivered[recentIndex % RecentWindow] = delivered;
+            recentIndex++;
+        }
+
+        private int RecentPeak()
+        {
+            var peak = 0;
+
+            foreach (var count in recentDelivered)
+            {
+                if (count > peak)
+                {
+                    peak = count;
+                }
+            }
+
+            return peak;
         }
 
         private void FinalizeProcess()
@@ -386,6 +483,7 @@ namespace Structures
             update_hidden = false;
 
             numPackets = numProcessed = 0;
+            spawnsThisUpdate = 0;
 
             incompleteCount = 0;
             // Make sure that the incomplete buffer is actually empty

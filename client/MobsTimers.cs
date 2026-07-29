@@ -2,6 +2,7 @@ using myseq.Properties;
 using Structures;
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows.Forms;
 
@@ -18,6 +19,18 @@ namespace myseq
         internal bool MustSave;
 
         private DateTime LastSaveTime = DateTime.Now;
+
+        // Spawns seen during the current update, held until we know how many arrived at once.
+        private readonly List<Spawninfo> pendingSpawns = new List<Spawninfo>();
+
+        // A real zone does not respawn en masse. When this many spawns arrive in a single
+        // update it is a re-registration -- zoning, or the client having evicted live mobs
+        // after a truncated update -- and the positions in it are wherever each mob had
+        // roamed to, not spawn points. Minting points from those is what poisons the timers:
+        // measured in Crushbone, 68% of all spawn points came from these bursts.
+        private const int MassReRegisterThreshold = 20;
+
+        public int SuppressedBursts { get; private set; }
 
         public void SetComponents(EQMap map)
         {
@@ -66,6 +79,8 @@ namespace myseq
 
         public void ResetTimers()
         {
+            pendingSpawns.Clear();
+
             mobsTimer.Clear();
 
             ArrayList delTimerItems = new ArrayList();
@@ -86,6 +101,7 @@ namespace myseq
 
         public void ResetAllTimers()
         {
+            pendingSpawns.Clear();
             mobsTimer.Clear();
             mobsTimer2.Clear();
         }
@@ -122,18 +138,48 @@ namespace myseq
 
                 si.ZoneSpawnLoc = $"{mapName.ToLower()}{si.SpawnLoc}";
 
-                if (mobsTimer.ContainsKey(si.ZoneSpawnLoc))
-                {
-                    // Process a true re-spawn
-                    TrueRespawn(si);
-                }
-                else
-                {
-                    // First spawn ever
-                    FirstSpawn(si);
-                }
+                // Defer the decision: a spawn only tells us about a spawn point if it arrived
+                // on its own. EndUpdateCycle() commits these once the update size is known.
+                pendingSpawns.Add(si);
             }
             catch (Exception ex) { LogLib.WriteLine($"Error creating new SPAWNTIMER for {si.Name}: ", ex); }
+        }
+
+        // Called once per completed server update, after every spawn in it has been handed to
+        // Spawn(). Isolated arrivals are genuine spawns and define/refresh a spawn point; a mass
+        // arrival is a re-registration and is dropped, so it can neither mint a bogus point nor
+        // be miscounted as a respawn.
+        public void EndUpdateCycle()
+        {
+            try
+            {
+                if (pendingSpawns.Count >= MassReRegisterThreshold)
+                {
+                    SuppressedBursts++;
+                    if (Settings.Default.MaxLogLevel > 0)
+                    {
+                        SpawnTimerLog($"Ignored re-registration of {pendingSpawns.Count} spawns "
+                                      + "(not respawns - positions are wherever each mob had roamed to)");
+                    }
+                    return;
+                }
+
+                foreach (Spawninfo si in pendingSpawns)
+                {
+                    if (mobsTimer.ContainsKey(si.ZoneSpawnLoc))
+                    {
+                        // Process a true re-spawn
+                        TrueRespawn(si);
+                    }
+                    else
+                    {
+                        // First spawn ever
+                        FirstSpawn(si);
+                    }
+                }
+            }
+            catch (Exception ex) { LogLib.WriteLine("Error in EndUpdateCycle(): ", ex); }
+            finally { pendingSpawns.Clear(); }
         }
         private bool IsIgnoredMob(Spawninfo si)
         {
@@ -267,13 +313,23 @@ namespace myseq
             {
                 foreach (Spawntimer st in mobsTimer2.Values)
                 {
+                    // GetListItem() refreshes the row in place and returns non-null only for a
+                    // row that is not in the ListView yet.
                     ListViewItem stItem = st.GetListItem();
 
-                    if (stItem != null)
+                    if (stItem == null)
                     {
-                        st.ItmSpawnTimerList = stItem;
+                        continue;
+                    }
+
+                    // Contain the failure to the one row: this used to be inside the loop-wide
+                    // try, so a single bad Add skipped every remaining timer's refresh for that
+                    // tick and the whole list went stale.
+                    try
+                    {
                         SpawnTimerList.listView.Items.Add(stItem);
                     }
+                    catch (Exception ex) { LogLib.WriteLine($"Error adding spawn timer row for {st.LastSpawnName}: ", ex); }
                 }
             }
             catch (Exception ex) { LogLib.WriteLine("Error in ProcessSpawnTimer(): ", ex); }
@@ -283,6 +339,12 @@ namespace myseq
                 SaveTimers();
             }
         }
+
+        // Diagnostics from the spawn/eviction path. Routed through the SpawnTimer log because
+        // that one is gated on MaxLogLevel > 0 and so is visible with default settings --
+        // LogLevel.Debug messages are silently dropped unless the user raises the log level,
+        // which made the sweep guard impossible to observe.
+        public void Note(string msg) => SpawnTimerLog(msg);
 
         private void SpawnTimerLog(string msg)
         {

@@ -339,7 +339,9 @@ namespace myseq
         public ListViewItem GetListItem()
         {
             // If the ListViewItem does not exist, create and initialize it
-            if (ItmSpawnTimerList == null)
+            var isNewItem = ItmSpawnTimerList == null;
+
+            if (isNewItem)
             {
                 ItmSpawnTimerList = new ListViewItem(LastSpawnName.FixMobName());
                 listNeedsUpdate = true;
@@ -379,12 +381,32 @@ namespace myseq
             }
 
             UpdateList();
-            return ItmSpawnTimerList;
+
+            // Hand the item back only the first time, so the caller adds it to the ListView once.
+            // Returning an item that is already in the list made MobsTimers.UpdateList() re-add it
+            // every tick, which throws "Cannot add or insert the item ... in more than one place"
+            // and aborted the rest of that pass -- so every row after the first stopped refreshing.
+            // MainForm.ClearMap() nulls ItmSpawnTimerList when it empties the list, which is what
+            // lets the item be re-offered after a zone change.
+            return isNewItem ? ItmSpawnTimerList : null;
         }
 
         private void UpdateList()
         {
-            if (!listNeedsUpdate) return;
+            if (!listNeedsUpdate)
+            {
+                // The countdown ticks every second even when nothing else about the timer changed.
+                // Refreshing only on listNeedsUpdate left "Spawning In" frozen at whatever it read
+                // when the mob was last killed or respawned.
+                var remaining = SpawnTimeRemaining.ToString();
+
+                if (!string.Equals(ItmSpawnTimerList.SubItems[1].Text, remaining, StringComparison.Ordinal))
+                {
+                    ItmSpawnTimerList.SubItems[1].Text = remaining;
+                }
+
+                return;
+            }
 
             string[] subItems = { SpawnTimeRemaining.ToString(), SpawnTimer.ToString(), Zone, Location.ToString(), SpawnCount.ToString(), SpawnTimeStr, KillTimeStr, NextSpawnStr };
             for (int i = 0; i < subItems.Length; i++)

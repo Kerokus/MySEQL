@@ -73,6 +73,19 @@ namespace myseq
 
         public List<GroundItem> GetItemsReadonly() => itemcollection;
 
+        // How many mobs we currently track. Used to sanity-check an incoming update before
+        // letting it drive the two-strike eviction in CheckMobs().
+        public int MobCount
+        {
+            get
+            {
+                lock (mobsHashTable.SyncRoot)
+                {
+                    return mobsHashTable.Count;
+                }
+            }
+        }
+
         public bool SelectTimer(float x, float y, float delta)
         {
             Spawntimer st = FindTimer(x, y, delta);
@@ -271,11 +284,18 @@ namespace myseq
             //FileOps.ReadGuildList("Guilds.txt");
         }
 
-        public void CheckMobs(ListViewPanel SpawnList, ListViewPanel GroundItemList)
+        // sweepSpawns: whether this update was complete enough to expire the spawns missing from it.
+        // A truncated update still reconciles everything else -- it just must not take a strike
+        // against mobs it never mentioned. See EQCommunications.SweepIsSafe().
+        public void CheckMobs(ListViewPanel SpawnList, ListViewPanel GroundItemList, bool sweepSpawns)
         {
             var deletedGroundItems = new List<GroundItem>();
             var deletedSpawns = new List<Spawninfo>();
             var delListItems = new List<Spawninfo>();
+
+            // Every spawn in this update has now been seen, so the timers can tell an isolated
+            // spawn (a real respawn) from a mass re-registration and commit accordingly.
+            MobsTimers.EndUpdateCycle();
 
             ProcessGroundItems(itemcollection, deletedGroundItems);
 
@@ -286,13 +306,16 @@ namespace myseq
                     sp.delFromList = false;
                     delListItems.Add(sp);
                 }
-                else if (sp.ShouldBeDeleted)
+                else if (sweepSpawns)
                 {
-                    deletedSpawns.Add(sp);
-                }
-                else
-                {
-                    sp.ShouldBeDeleted = true;
+                    if (sp.ShouldBeDeleted)
+                    {
+                        deletedSpawns.Add(sp);
+                    }
+                    else
+                    {
+                        sp.ShouldBeDeleted = true;
+                    }
                 }
             }
 
@@ -304,6 +327,14 @@ namespace myseq
             // showed up on the spawn list twice until a manual "Refresh Spawn List".
             bool updateGroundList = Zoning || deletedGroundItems.Count > 0;
             bool updateSpawnList = deletedSpawns.Count > 0 || delListItems.Count > 0;
+
+            // A mass eviction is the event that poisons the spawn timers, so make it visible.
+            // Anything this size is the client dropping live mobs, not a zone emptying out.
+            if (deletedSpawns.Count >= 20)
+            {
+                MobsTimers.Note($"sweep EVICTED {deletedSpawns.Count} spawns "
+                                + $"(zoning={Zoning}) - they will re-register at wherever they had roamed to");
+            }
 
             if (updateGroundList)
             {
@@ -720,11 +751,9 @@ namespace myseq
                 // Ensure the retrieved owner is not null before proceeding
                 if (owner != null)
                 {
-                    // If the owner is a player, designate the mob as a pet
-                    if (owner.IsPlayer)
-                    {
-                        SetMobAsPet(mob);
-                    }
+                    // Owned by anything -- player or NPC -- means it is a pet. Keeping this in
+                    // step with HandleNPCs matters because the spawn-timer filter uses isPet.
+                    SetMobAsPet(mob);
 
                     // Set the owner's name in the UI
                     mob.listitem.SubItems[8].Text = owner.Name.FixMobName();
@@ -767,16 +796,22 @@ namespace myseq
                 si.hidden = true;
             }
 
-            if (si.OwnerID > 0 && mobsHashTable.ContainsKey(si.OwnerID))
+            // Anything with an owner is a pet, whether the owner is a player or an NPC. NPC pets
+            // (orc thaumaturgists summon them constantly) are transient and appear wherever their
+            // caster happens to be, so they must not be treated as spawn points -- IsIgnoredMob
+            // keys off isPet. Note the owner may not be in the hash table yet, since a pet can be
+            // processed before its owner; having an OwnerID at all is enough to know it is a pet.
+            if (si.OwnerID > 0)
             {
-                Spawninfo owner = (Spawninfo)mobsHashTable[si.OwnerID];
-                if (owner.IsPlayer)
+                si.isPet = true;
+
+                // Only player pets obey the ShowPets display toggle; NPC pets stay visible as
+                // before so this does not silently hide mobs people expect to see on the map.
+                if (mobsHashTable.ContainsKey(si.OwnerID)
+                    && ((Spawninfo)mobsHashTable[si.OwnerID]).IsPlayer
+                    && !Settings.Default.ShowPets)
                 {
-                    si.isPet = true;
-                    if (!Settings.Default.ShowPets)
-                    {
-                        si.hidden = true;
-                    }
+                    si.hidden = true;
                 }
             }
 
