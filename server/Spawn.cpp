@@ -123,16 +123,30 @@ void Spawn::packNetBufferRaw(UINT flags, QWORD _this)
 	tempNetBuffer._class = classIsBitmask
 		? lowestSetBitIndex(extractRawDWord(OT_class))
 		: extractRawByte(OT_class);
-	// Secondary/tertiary class: the multiclass bitmask's set bits, excluding the primary class id.
+	// Class list, taken from the multiclass bitmask. EQL's ClassOffset holds only ONE of the set
+	// classes -- verified 07/27 that it is the HIGHEST bit, not the primary (a WAR/PAL pet reads
+	// 3/PAL, a SHM/ENC player reads 14/ENC) -- while the game lists classes ascending. So for a
+	// genuine multiclass spawn rebuild the whole trio from the mask; anchoring on _class the way
+	// we used to renders WAR/PAL backwards as PAL/WAR.
 	{
 		DWORD mcMask = offsets[OT_multiclass] ? extractRawDWord(OT_multiclass) : 0;
-		BYTE extras[2] = { 0, 0 };
+		BYTE all[3] = { 0, 0, 0 };
 		int n = 0;
-		for (int bit = 1; bit <= 31 && n < 2; ++bit)
-			if (((mcMask >> bit) & 1u) && bit != tempNetBuffer._class)
-				extras[n++] = (BYTE)bit;
-		tempNetBuffer.class2 = extras[0];
-		tempNetBuffer.class3 = extras[1];
+		for (int bit = 1; bit <= 31 && n < 3; ++bit)
+			if ((mcMask >> bit) & 1u)
+				all[n++] = (BYTE)bit;
+
+		if (n >= 2) {
+			tempNetBuffer._class = all[0];
+			tempNetBuffer.class2 = all[1];
+			tempNetBuffer.class3 = all[2];
+		}
+		else {
+			// Single class, or no mask at all: keep the id read from ClassOffset. It covers the
+			// NPC-only classes (Shopkeeper 41, Banker 40) that never fit in the 32-bit mask.
+			tempNetBuffer.class2 = 0;
+			tempNetBuffer.class3 = 0;
+		}
 	}
 
 	if (race8 == true) {
