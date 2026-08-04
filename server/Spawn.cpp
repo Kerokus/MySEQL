@@ -124,10 +124,13 @@ void Spawn::packNetBufferRaw(UINT flags, QWORD _this)
 		? lowestSetBitIndex(extractRawDWord(OT_class))
 		: extractRawByte(OT_class);
 	// Class list, taken from the multiclass bitmask. EQL's ClassOffset holds only ONE of the set
-	// classes -- verified 07/27 that it is the HIGHEST bit, not the primary (a WAR/PAL pet reads
-	// 3/PAL, a SHM/ENC player reads 14/ENC) -- while the game lists classes ascending. So for a
-	// genuine multiclass spawn rebuild the whole trio from the mask; anchoring on _class the way
-	// we used to renders WAR/PAL backwards as PAL/WAR.
+	// classes: the character's ACTIVE class. It is always a member of the mask but is NOT
+	// necessarily the highest bit -- an earlier note here claimed it was, which measurement on
+	// 08/03 disproved (199 spawns: class bit is in the mask 199/199, but 15 read a class that is
+	// not the mask's highest -- e.g. a confirmed MNK/SHM/NEC reads 7/MNK with mask 0xC80, whose
+	// highest bit is 11/NEC). Since the game lists classes ascending, rebuild the whole trio from
+	// the mask for a genuine multiclass spawn; anchoring on _class renders WAR/PAL backwards as
+	// PAL/WAR. This is why the rebuild does not depend on what ClassOffset happens to hold.
 	{
 		DWORD mcMask = offsets[OT_multiclass] ? extractRawDWord(OT_multiclass) : 0;
 		BYTE all[3] = { 0, 0, 0 };

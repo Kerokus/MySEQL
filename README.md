@@ -22,10 +22,13 @@ one small traversal change (the entity list needs a two-hop manager deref) and a
 ### Spawn-list traversal (EQL)
 
 ```
-manager    = [eqgame.exe + 0xF88728]     ; SpawnHeaderAddr (ImageBase-relative, 0x140000000 base)
+manager    = [eqgame.exe + 0xF8A408]     ; SpawnHeaderAddr (ImageBase-relative, 0x140000000 base)
 firstSpawn = [manager + 0x10]            ; SpawnListHop  (EQL-only extra deref)
 next       = [spawn   + 0x10]            ; NextOffset    (walk forward until next == 0)
 ```
+
+The `SpawnHeaderAddr` above is illustrative — **every static global moves on every patch**.
+`EQL-myseqserver.ini` is the source of truth; the shape of the traversal is what is stable.
 
 `SpawnListHop` is an EQL-only ini key: when non-zero the server does the extra `+0x10` manager hop
 and walks forward-only. Absent/0 = original single-deref live-EQ behavior (backward compatible).
@@ -38,24 +41,43 @@ and walks forward-only. Absent/0 = original single-deref live-EQ behavior (backw
 | X / Y / Z | `0x74 / 0x78 / 0x7c` | plain IEEE floats (EQ `/loc` order Y,X,Z) |
 | Heading | `0x94` | 0–512 |
 | Name | `0xb8` | decorated tag, e.g. `#Trooper_Axlia00` |
-| Lastname | `0xf8` | clean display name |
+| Lastname | `0x48` | true surname (same slot as live EQ). `0xf8` is *not* the lastname — it is a de-decorated copy of the `0xb8` name tag |
 | Type | `0x139` | byte: NPC=1 / PC=0 / corpse=2–4 |
 | SpawnID | `0x178` | dword |
-| Level | `0x5c1` | byte |
-| **Race** | `0x10F4` | dword; **standard EQ race id** (22=Beetle, 37=Snake, 44=Guard, 54=Orc, 128=Iksar…) |
-| **Class** | `0x1100` | dword **BITMASK** (bit N = class N; multiclass = OR of bits) — see below |
-| Model/anim component | `0x1298` | pointer |
+| Level | `0x620` | byte |
+| **Race** | `0x10F4` | dword; **standard EQ race id** (22=Beetle, 26=Froglok, 53=Minotaur, 54=Orc, 128=Iksar…) |
+| **Class** | `0x10FC` | dword; the character's **active** class id — see below |
+| **MultiClass** | `0x1100` | dword **BITMASK** (bit N = class N; multiclass = OR of bits) — see below |
 
-Other static globals: local player `[eqgame.exe+0xF04430]` (also used for `CharInfo`),
-zone-info short name `0x140F0EA50` (`ZoneAddr`).
+Values above are for the 08/03/2026 build. **The struct splits cleanly into a stable head and a
+moving tail:** everything at or below `SpawnID` (`0x178`) has held across every build so far, while
+`Level`, `OwnerID`, `Race`, `Class`, `MultiClass` and `Hide` have moved on each of the last three
+patches — and not by a common delta, so they must be re-derived individually. The static globals
+(`ZoneAddr`, `CharInfo`, …) move every patch without exception.
 
-### Class is a bitmask (Hero's Journey multiclass)
+Always treat `EQL-myseqserver.ini` as authoritative rather than this table. Re-deriving them on
+patch day is automated; see `patchtools/` in the `everquest-legends` working repo.
 
-EQL stores class as a **bitmask** (`1<<classid`), OR-ing bits for multiclass characters
-(e.g. Anomander = `0xC80` = MNK|SHM|NEC). The client expects a single class **id**, so the server
-converts the bitmask to the primary (lowest set) bit when `ClassIsBitmask=1`
-(`Spawn::lowestSetBitIndex`). Multi-bit spawns are players; single-bit are NPCs
-(orc priest → Cleric, dervish cutthroat → Rogue, crusader → Shadow Knight, generic → Warrior).
+### Multiclass (Hero's Journey)
+
+An EQL character can hold several classes at once, described by two separate fields:
+
+- **`MultiClassOffset`** — a **bitmask** (`1<<classid`) OR-ing one bit per class
+  (e.g. a MNK/SHM/NEC reads `0xC80` = bits 7, 10, 11). This is the authoritative list.
+- **`ClassOffset`** — a plain class **id** holding the character's currently **active** class.
+  It is always one of the classes set in the mask, but *not* reliably the lowest or the highest
+  bit. (An earlier version of this README and of `Spawn.cpp` claimed "highest bit"; measuring 199
+  spawns disproved it — 15 of them read a class that is not the mask's maximum.)
+
+The client expects a single class id, so for any spawn with two or more bits set the server
+rebuilds the trio from the mask **ascending**, matching how the game lists them; anchoring on
+`ClassOffset` instead renders WAR/PAL backwards as PAL/WAR. `ClassOffset` is used directly only
+for single-class spawns — which is also what covers the NPC-only classes (Shopkeeper 41, Banker
+40) whose ids are too large to fit the 32-bit mask. Multi-bit spawns are players; single-bit are
+NPCs (orc priest → Cleric, dervish cutthroat → Rogue, crusader → Shadow Knight, generic → Warrior).
+
+`ClassIsBitmask` is a legacy compatibility switch: set to `1` it treats `ClassOffset` itself as a
+mask and takes its lowest set bit. EQL ships `0`, because `ClassOffset` holds a plain id.
 
 ## Build
 

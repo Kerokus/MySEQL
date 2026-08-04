@@ -336,6 +336,24 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- Keep the deployed server config in lockstep with the source of truth.
+       server.exe reads $(OutDir)myseqserver.ini at runtime, and package-release.ps1 copies
+       that same file out of $(OutDir) into the release zip. Nothing kept it in sync with
+       EQL-myseqserver.ini, so it drifted silently: on 2026-08-04 the deployed copy was found
+       still holding 07/29 memory offsets plus a LastnameOffset that had been corrected on
+       07/30, so a stale config both ran locally and would have shipped.
+       SkipUnchangedFiles compares size and timestamp, so this also overwrites a hand-edited
+       $(OutDir) copy instead of leaving the drift in place. Edit EQL-myseqserver.ini, never
+       the one in $(OutDir). This comment avoids double hyphens on purpose: MSBuild rejects
+       them inside XML comments with MSB4025. -->
+  <Target Name="DeployEqlServerIni" AfterTargets="Build">
+    <Copy SourceFiles="$(ProjectDir)EQL-myseqserver.ini"
+          DestinationFiles="$(OutDir)myseqserver.ini"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)config.ini"
+          DestinationFiles="$(OutDir)config.ini"
+          SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
   <ProjectExtensions>
