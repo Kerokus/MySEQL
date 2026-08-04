@@ -1275,17 +1275,11 @@ namespace myseq
 
                 tableLayoutPanel1.RowStyles[1].SizeType = SizeType.Absolute;
 
-                if (Settings.Default.ShowTargetInfo)
-                {
-                    MeasureStrings("Spawn Information Window", out SizeF gt, out SizeF gf);
+                // Shrink the info row back down too, otherwise the panel keeps the height of
+                // whatever spawn was selected last and leaves a tall empty box.
+                MeasureStrings("Spawn Information Window", out SizeF clockSize, out SizeF infoSize);
 
-                    tableLayoutPanel1.ColumnStyles[0].SizeType = SizeType.Absolute;
-
-                    tableLayoutPanel1.Width = (int)gf.Width + 40;
-                    tableLayoutPanel1.ColumnStyles[0].Width = (int)gf.Width + 40;
-
-                    tableLayoutPanel1.RowStyles[0].Height = (int)gt.Height + 7;
-                }
+                AdjustTableLayout(9, infoSize, clockSize);
             }
             // Default "no target" state: theme-aware so it isn't a white box in dark mode.
             MobInfoLabel.BackColor = ThemeManager.Current.PanelBack;
@@ -1304,7 +1298,13 @@ namespace myseq
 
         private string MobshowInfo(bool ChangeSize, StringBuilder mobInfo)
         {
-            MeasureStrings(lblGameClock.Text, out SizeF sc, out SizeF sf);
+            var infoText = mobInfo.ToString();
+
+            // Measure the spawn info itself, not the clock. This used to measure lblGameClock.Text
+            // for BOTH rows and then guess the info row's height with a fixed adder, which sized the
+            // panel for one line of text: the small window got 40px of slack for five lines, so the
+            // last line -- the target's Y/X/Z -- was clipped off the bottom and never shown.
+            MeasureStrings(infoText, out SizeF clockSize, out SizeF infoSize);
 
             tableLayoutPanel1.RowStyles[0].SizeType = SizeType.Absolute;
             tableLayoutPanel1.RowStyles[1].SizeType = SizeType.Absolute;
@@ -1314,22 +1314,17 @@ namespace myseq
 
                 if (ChangeSize)
                 {
-                    var panel_width = sc.Width > sf.Width ? (int)sc.Width : (int)sf.Width;
-                    tableLayoutPanel1.Width = panel_width + (Settings.Default.SmallTargetInfo ? 40 : 10);
-                    tableLayoutPanel1.ColumnStyles[0].Width = panel_width + (Settings.Default.SmallTargetInfo ? 40 : 70);
-                    tableLayoutPanel1.RowStyles[0].Height = (int)sc.Height + 7;
-                    tableLayoutPanel1.RowStyles[1].Height = (int)sf.Height + (Settings.Default.SmallTargetInfo ? 40 : 120);
+                    AdjustTableLayout(9, infoSize, clockSize);
                 }
             }
             else if (ChangeSize)
             {
-                tableLayoutPanel1.Width = (int)sc.Width + 10;
-                tableLayoutPanel1.ColumnStyles[0].Width = (int)sc.Width + 10;
-                tableLayoutPanel1.RowStyles[0].Height = 0;
-                tableLayoutPanel1.RowStyles[1].Height = 0;
+                tableLayoutPanel1.Width = (int)clockSize.Width + 10;
+                tableLayoutPanel1.ColumnStyles[0].Width = (int)clockSize.Width + 10;
+                HideTableRows();
             }
 
-            return mobInfo.ToString();
+            return infoText;
         }
 
         private void InfoSetColor(Spawninfo si)
