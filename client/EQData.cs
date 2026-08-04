@@ -146,6 +146,15 @@ namespace myseq
 
         public bool SelectMob(float x, float y, float delta)
         {
+            // SelectFromSpawnListOnly: a click on the map must not change the target box.
+            // Reporting "no mob selected" (rather than swallowing the click) keeps the
+            // caller's fall-through intact, so spawn timers and ground items under the
+            // cursor still select -- neither of those writes the target box.
+            if (Settings.Default.SelectFromSpawnListOnly)
+            {
+                return false;
+            }
+
             Spawninfo sp = FindMob(x, y, delta) ?? FindMob(x, y, delta);
 
             if (sp != null)
@@ -452,7 +461,10 @@ namespace myseq
         {
             try
             {
-                if (Settings.Default.AutoSelectEQTarget && EQSelectedID != si.SpawnID)
+                // SelectFromSpawnListOnly overrides AutoSelectEQTarget: when the spawn list
+                // is the only selection source, targeting in game must not move the box.
+                if (Settings.Default.AutoSelectEQTarget && !Settings.Default.SelectFromSpawnListOnly
+                    && EQSelectedID != si.SpawnID)
                 {
                     EQSelectedID = SelectedID = si.SpawnID;
 

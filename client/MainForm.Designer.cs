@@ -162,6 +162,7 @@ namespace myseq
             this.mnuShowTargetInfo = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuSmallTargetInfo = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuAutoSelectEQTarget = new System.Windows.Forms.ToolStripMenuItem();
+            this.mnuSpawnListSelectsOnly = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuFollowNone = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuFollowPlayer = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuFollowTarget = new System.Windows.Forms.ToolStripMenuItem();
@@ -203,6 +204,7 @@ namespace myseq
             this.mnuShowPVP2 = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuShowPVPLevel2 = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuAutoSelectEQTarget2 = new System.Windows.Forms.ToolStripMenuItem();
+            this.mnuSpawnListSelectsOnly2 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator15 = new System.Windows.Forms.ToolStripSeparator();
             this.mnuFollowNone2 = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuFollowPlayer2 = new System.Windows.Forms.ToolStripMenuItem();
@@ -1023,6 +1025,7 @@ namespace myseq
             this.mnuShowTargetInfo,
             this.mnuSmallTargetInfo,
             this.mnuAutoSelectEQTarget,
+            this.mnuSpawnListSelectsOnly,
             toolStripSeparator10,
             this.mnuFollowNone,
             this.mnuFollowPlayer,
@@ -1374,7 +1377,16 @@ namespace myseq
             this.mnuAutoSelectEQTarget.Size = new System.Drawing.Size(195, 22);
             this.mnuAutoSelectEQTarget.Text = "Auto Select &EQ Target";
             this.mnuAutoSelectEQTarget.Click += new System.EventHandler(this.MnuAutoSelectEQTarget_Click);
-            // 
+            //
+            // mnuSpawnListSelectsOnly
+            //
+            this.mnuSpawnListSelectsOnly.Name = "mnuSpawnListSelectsOnly";
+            this.mnuSpawnListSelectsOnly.Size = new System.Drawing.Size(195, 22);
+            this.mnuSpawnListSelectsOnly.Text = "Select from Spawn List &Only";
+            this.mnuSpawnListSelectsOnly.ToolTipText = "Only a click in the Spawn List changes the target box. Overrides Auto Select EQ Ta" +
+                "rget.";
+            this.mnuSpawnListSelectsOnly.Click += new System.EventHandler(this.MnuSpawnListSelectsOnly_Click);
+            //
             // mnuFollowNone
             // 
             this.mnuFollowNone.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
@@ -1469,6 +1481,7 @@ namespace myseq
             this.addMapTextToolStripMenuItem,
             this.mnuLabelShow2,
             this.mnuAutoSelectEQTarget2,
+            this.mnuSpawnListSelectsOnly2,
             this.toolStripSeparator15,
             this.mnuFollowNone2,
             this.mnuFollowPlayer2,
@@ -1713,7 +1726,16 @@ namespace myseq
             this.mnuAutoSelectEQTarget2.Size = new System.Drawing.Size(195, 22);
             this.mnuAutoSelectEQTarget2.Text = "Auto Select &EQ Target";
             this.mnuAutoSelectEQTarget2.Click += new System.EventHandler(this.MnuAutoSelectEQTarget_Click);
-            // 
+            //
+            // mnuSpawnListSelectsOnly2
+            //
+            this.mnuSpawnListSelectsOnly2.Name = "mnuSpawnListSelectsOnly2";
+            this.mnuSpawnListSelectsOnly2.Size = new System.Drawing.Size(195, 22);
+            this.mnuSpawnListSelectsOnly2.Text = "Select from Spawn List &Only";
+            this.mnuSpawnListSelectsOnly2.ToolTipText = "Only a click in the Spawn List changes the target box. Overrides Auto Select EQ Ta" +
+                "rget.";
+            this.mnuSpawnListSelectsOnly2.Click += new System.EventHandler(this.MnuSpawnListSelectsOnly_Click);
+            //
             // toolStripSeparator15
             // 
             this.toolStripSeparator15.Name = "toolStripSeparator15";
@@ -2644,6 +2666,7 @@ namespace myseq
         private ToolStripMenuItem mnuGridInterval1000;
         private ToolStripMenuItem mnuShowTargetInfo;
         private ToolStripMenuItem mnuAutoSelectEQTarget;
+        private ToolStripMenuItem mnuSpawnListSelectsOnly;
         private ToolStripMenuItem mnuFollowNone;
         private ToolStripMenuItem mnuFollowPlayer;
         private ToolStripMenuItem mnuFollowTarget;
@@ -2709,6 +2732,7 @@ namespace myseq
         private ToolStripMenuItem mnuShowPVPLevel2;
         private ToolStripMenuItem mnuShowTargetInfo2;
         private ToolStripMenuItem mnuAutoSelectEQTarget2;
+        private ToolStripMenuItem mnuSpawnListSelectsOnly2;
         private ToolStripSeparator toolStripSeparator15;
         private ToolStripMenuItem mnuFollowNone2;
         private ToolStripMenuItem mnuFollowPlayer2;

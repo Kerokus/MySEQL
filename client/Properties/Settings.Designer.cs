@@ -442,7 +442,19 @@ namespace myseq.Properties {
                 this["AutoSelectEQTarget"] = value;
             }
         }
-        
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool SelectFromSpawnListOnly {
+            get {
+                return ((bool)(this["SelectFromSpawnListOnly"]));
+            }
+            set {
+                this["SelectFromSpawnListOnly"] = value;
+            }
+        }
+
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]

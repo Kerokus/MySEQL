@@ -357,6 +357,10 @@ namespace myseq
 
             mnuAutoSelectEQTarget.Checked = mnuAutoSelectEQTarget2.Checked = Settings.Default.AutoSelectEQTarget;
 
+            mnuSpawnListSelectsOnly.Checked = mnuSpawnListSelectsOnly2.Checked = Settings.Default.SelectFromSpawnListOnly;
+
+            SyncSelectionMenuState();
+
             mnuAutoExpand.Checked = mnuAutoExpand2.Checked = Settings.Default.AutoExpand;
 
             // new filter stuff
@@ -1346,6 +1350,26 @@ namespace myseq
 
             mnuAutoSelectEQTarget.Checked = Settings.Default.AutoSelectEQTarget;
             mnuAutoSelectEQTarget2.Checked = Settings.Default.AutoSelectEQTarget;
+        }
+
+        private void MnuSpawnListSelectsOnly_Click(object sender, EventArgs e)
+        {
+            Settings.Default.SelectFromSpawnListOnly = !Settings.Default.SelectFromSpawnListOnly;
+
+            mnuSpawnListSelectsOnly.Checked = Settings.Default.SelectFromSpawnListOnly;
+            mnuSpawnListSelectsOnly2.Checked = Settings.Default.SelectFromSpawnListOnly;
+
+            SyncSelectionMenuState();
+        }
+
+        // "Auto Select EQ Target" has no effect while the spawn list is the only selection
+        // source, so grey it out rather than leaving a live-looking checkbox that does nothing.
+        private void SyncSelectionMenuState()
+        {
+            var eqTargetUsable = !Settings.Default.SelectFromSpawnListOnly;
+
+            mnuAutoSelectEQTarget.Enabled = eqTargetUsable;
+            mnuAutoSelectEQTarget2.Enabled = eqTargetUsable;
         }
 
         private void MnuGlobalAlerts_Click(object sender, EventArgs e) => FileOps.EditAlertFile("global");
