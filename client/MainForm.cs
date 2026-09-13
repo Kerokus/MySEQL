@@ -686,6 +686,18 @@ namespace myseq
                 }
 
                 eq.Longname = mapname;
+
+                // Drop the previous zone's filters before loading this zone's. LoadAlerts only ADDS
+                // (AddToAlerts appends, deduping case-insensitively), so without this the zone lists
+                // accumulate across every zone visited this session: a Hunt entry added in hateplane
+                // kept matching in every zone afterwards, which reads as "zone filters are being added
+                // globally". Worse, AddToFilter writes the whole in-memory list back out with
+                // WriteAlertFile(CurZone), so the carried-over entries got persisted into whatever
+                // zone you next added a filter in. Only Reload Alerts cleared it, because
+                // ReloadAlertFiles is the one path that called ClearLists.
+                // Global* lists are rebuilt from global.xml by the same LoadAlerts call, so clearing
+                // them here is safe.
+                filters.ClearLists();
                 filters.LoadAlerts(mapname);
                 SetTitle();
             }
@@ -708,8 +720,22 @@ namespace myseq
             }
             else
             {
-                var fullmap = Path.Combine(FileOps.MapPackDir(), si.Name.Trim());
+                // Instanced zones arrive as "<zone>_<instancetag>" -- e.g. "hateplane_eqlraidgroup"
+                // -- and no map ships under that name, so this always missed and the map came up
+                // blank on entering a raid instance. Switching map packs appeared to "fix" it only
+                // because ReloadCurrentMap() resolves via CurZone, which ProcessMap has already
+                // stripped to the base zone. Try the raw name first so an instance-specific map
+                // still wins if one is ever shipped, then fall back to that base zone name.
+                var rawname = si.Name.Trim();
+                var fullmap = Path.Combine(FileOps.MapPackDir(), rawname);
                 foundmap = NotZoningShowLayers(foundmap, fullmap);
+
+                if (!foundmap && !string.Equals(rawname, CurZone, StringComparison.OrdinalIgnoreCase))
+                {
+                    fullmap = Path.Combine(FileOps.MapPackDir(), CurZone.ToLower());
+                    LogLib.WriteLine($"No map for instance ({rawname}); falling back to base zone ({CurZone.ToLower()})");
+                    foundmap = NotZoningShowLayers(foundmap, fullmap);
+                }
             }
             //... Missing map
             if (!foundmap)
