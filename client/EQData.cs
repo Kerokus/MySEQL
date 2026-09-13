@@ -520,6 +520,31 @@ namespace myseq
 
                     mob.ShouldBeDeleted = false;
 
+                    // A death is the transition to a corpse type, and it has to be watched on
+                    // every update. It used to be inferred from the rename that accompanies a
+                    // death, from inside the refresh >= 10 gate below -- but the server samples
+                    // the client's memory field by field, so the corpse name and the corpse type
+                    // do not reliably land in the same update. Whenever the name arrived first,
+                    // NameChngOrDead ran with si.Type still reading 1, recorded no kill, and
+                    // consumed the rename anyway; by the time the type flipped the names matched
+                    // again and nothing ever fired. That lost kill is why the spawn timer only
+                    // caught roughly every other one (SpawnTimer.txt, gukbottom 8/9: kills at
+                    // 8:37:23 and 8:59:52 logged, the two in between missing, and the respawns
+                    // that followed them recorded with a blank timer).
+                    var siIsCorpse = si.Type == 2 || si.Type == 3;
+
+                    if (siIsCorpse != mob.isCorpse && !mob.IsPlayer)
+                    {
+                        mob.isCorpse = siIsCorpse;
+
+                        if (siIsCorpse)
+                        {
+                            MobsTimers.Kill(mob);
+                        }
+                        // else: spawn ids are reused, so a slot going back to a live type re-arms
+                        // the edge rather than leaving this mob permanently marked as a corpse.
+                    }
+
                     if (update_hidden)
                     {
                         mob.refresh = 12;
@@ -1167,9 +1192,9 @@ namespace myseq
                 si.isDanger = false;
                 si.isAlert = false;
 
-                // moved the type change before this.  So now only trigger kills
-                // for name changes of corpses.
-                MobsTimers.Kill(mob);
+                // The kill itself is no longer recorded here. This runs on a rename, which is a
+                // side effect of dying rather than the death itself, and it only runs every tenth
+                // update -- ProcessSpawns() now watches the corpse-type edge directly instead.
             }
             mob.Name = si.Name;
         }
