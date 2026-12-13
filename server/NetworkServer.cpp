@@ -32,6 +32,7 @@ NetworkServer::NetworkServer()
 	LastProcess = 0;
 	change_process = false;
 	spawnListHop = 0;
+	rareListAddr = 0;
 }
 
 NetworkServer::~NetworkServer(void)
@@ -281,6 +282,8 @@ void NetworkServer::init(IniReaderInterface* ir_intf)
 	setOffset(OT_spawnlist, ir_intf->readIntegerEntry("Memory Offsets", "SpawnHeaderAddr"));
 	// EQL: optional manager-hop. 0 (or key absent) = classic single-deref behavior.
 	spawnListHop = ir_intf->readIntegerEntry("Memory Offsets", "SpawnListHop");
+	// EQL: optional rare-creature id list. 0 (or key absent) = no rare flagging.
+	rareListAddr = ir_intf->readIntegerEntry("Memory Offsets", "RareListAddr");
 	setOffset(OT_self, ir_intf->readIntegerEntry("Memory Offsets", "CharInfo"));
 	setOffset(OT_target, ir_intf->readIntegerEntry("Memory Offsets", "TargetAddr"));
 	setOffset(OT_zonename, ir_intf->readIntegerEntry("Memory Offsets", "ZoneAddr"));
@@ -598,6 +601,7 @@ void NetworkServer::handleTargetRequest(MemReaderInterface* mr_intf)
 		if (mr_intf->extractToBuffer(pTemp, spawnParser.rawBuffer, spawnParser.largestOffset))
 		{
 			spawnParser.packNetBufferRaw(OPT_target, pTemp);
+			spawnParser.tempNetBuffer.rare = isRare(spawnParser.tempNetBuffer.id) ? 1 : 0;
 			spawnParser.pushNetBuffer();
 		}
 		else {
@@ -658,11 +662,14 @@ void NetworkServer::handleSpawnsRequest(MemReaderInterface* mr_intf)
 	}
 	loopCount++;
 
+	loadRareList(mr_intf);
+
 	while (pTemp)
 	{
 		if (mr_intf->extractToBuffer(pTemp, spawnParser.rawBuffer, spawnParser.largestOffset))
 		{
 			spawnParser.packNetBufferRaw(OPT_spawns, pTemp);
+			spawnParser.tempNetBuffer.rare = isRare(spawnParser.tempNetBuffer.id) ? 1 : 0;
 			spawnParser.pushNetBuffer();
 			numSpawns++;
 			pTemp = spawnParser.extractNextPointer();
@@ -671,6 +678,39 @@ void NetworkServer::handleSpawnsRequest(MemReaderInterface* mr_intf)
 			pTemp = 0;
 	}
 	updateGUI(pTemp, mr_intf, maxLoop);
+}
+
+void NetworkServer::loadRareList(MemReaderInterface* mr_intf)
+{
+	rareIds.clear();
+
+	if (!rareListAddr)
+		return;
+
+	// std::vector<int> { begin, end, capacity }. Read begin and end together so they agree.
+	QWORD bounds[2] = { 0, 0 };
+	QWORD where = rareListAddr - 0x140000000 + mr_intf->getCurrentBaseAddress();
+	if (!mr_intf->extractToBuffer(where, (char*)bounds, sizeof(bounds)))
+		return;
+
+	QWORD begin = bounds[0], end = bounds[1];
+	if (!begin || end <= begin || ((end - begin) % sizeof(UINT)) != 0)
+		return;
+
+	// A real list is a handful of ids; anything large means a stale address after a patch.
+	const QWORD maxIds = 256;
+	QWORD count = (end - begin) / sizeof(UINT);
+	if (count > maxIds)
+		return;
+
+	rareIds.resize((size_t)count);
+	if (!mr_intf->extractToBuffer(begin, (char*)rareIds.data(), (UINT)(count * sizeof(UINT))))
+		rareIds.clear();
+}
+
+bool NetworkServer::isRare(UINT spawnId) const
+{
+	return std::find(rareIds.begin(), rareIds.end(), spawnId) != rareIds.end();
 }
 
 void NetworkServer::updateGUI(QWORD& pTemp, MemReaderInterface* mr_intf, int& maxLoop)

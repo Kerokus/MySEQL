@@ -2000,7 +2000,7 @@ namespace myseq
 
                     // Draw Ring around Rare Mobs
 
-                    if (sp.isAlert)
+                    if (sp.isAlert || sp.IsRare)
                     {
                         DrawEllipse(WhitePen, x1, y1, SpawnPlusSize, SpawnPlusSize);
                     }

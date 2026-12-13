@@ -98,6 +98,7 @@ void Spawn::packNetBufferStrings(UINT flags, const string& firstName, const stri
 	tempNetBuffer.flags = flags;
 	tempNetBuffer.class2 = 0;   // default; set in packNetBufferRaw for real spawns
 	tempNetBuffer.class3 = 0;
+	tempNetBuffer.rare = 0;     // set by NetworkServer from the rare list, spawns only
 }
 
 void Spawn::packNetBufferRaw(UINT flags, QWORD _this)

@@ -57,9 +57,14 @@ namespace Structures
 
         public bool isAlert { get; set; }
 
-        // True when this spawn matches any alert filter (Hunt/Caution/Danger/Rare). Drives the spawn
-        // list's bold styling and "pinned to top" sort.
-        public bool HasAlert => isHunt || isCaution || isDanger || isAlert;
+        // EQL: the server found this spawn's id in the client's live rare-creature list (the same list
+        // the in-game map draws its rare markers from). Unlike isAlert it needs no name filter, and it
+        // clears by itself when the rare dies.
+        public bool IsRare { get; set; }
+
+        // True when this spawn matches any alert filter (Hunt/Caution/Danger/Rare), or is a detected
+        // rare. Drives the spawn list's bold styling and "pinned to top" sort.
+        public bool HasAlert => isHunt || isCaution || isDanger || isAlert || IsRare;
 
         public bool isPet { get; set; }
 
@@ -174,6 +179,8 @@ namespace Structures
 
             Class2 = b[100 + offset];   // EQL secondary/tertiary class ids appended after flags
             Class3 = b[101 + offset];
+
+            IsRare = b[102 + offset] != 0;   // EQL rare-list flag, appended after the class bytes
 
             if (flags == PacketType.Player)
             {

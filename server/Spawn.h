@@ -57,6 +57,8 @@ struct netBuffer_t
 	UINT flags;
 
 	BYTE class2, class3;   // EQL Hero's-Journey secondary/tertiary class ids (0 = none)
+
+	BYTE rare;             // EQL: 1 = spawn id is in the client's live rare-creature list (RareListAddr)
 };
 
 #pragma pack(pop)

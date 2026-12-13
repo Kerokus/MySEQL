@@ -221,7 +221,7 @@ namespace Structures
         {
             var offset = 0;
 
-            const int SIZE_OF_PACKET = 102; // EQL: 100 base + 2 bytes (secondary/tertiary class)
+            const int SIZE_OF_PACKET = 103; // EQL: 100 base + 2 bytes (secondary/tertiary class) + 1 byte (rare flag)
 
             try
             {

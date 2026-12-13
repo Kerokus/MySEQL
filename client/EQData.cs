@@ -550,6 +550,19 @@ namespace myseq
                         mob.refresh = 12;
                     }
 
+                    // The rare list changes outside the refresh gate below: it fills in after zoning in
+                    // and drops a rare the moment it dies, and the list should follow straight away.
+                    if (mob.IsRare != si.IsRare && !mob.IsPlayer)
+                    {
+                        mob.IsRare = si.IsRare;
+                        if (mob.listitem != null)
+                        {
+                            ApplyAlertFont(mob.listitem, mob);
+                            ApplyRareTag(mob.listitem, mob.IsRare);
+                        }
+                        resortPending = true;
+                    }
+
                     // some of these should not change often, so only check every 10 times through
                     if (mob.refresh >= 10)
                     {
@@ -1043,6 +1056,23 @@ namespace myseq
             }
         }
 
+        private const string RareTag = "[R] ";
+
+        // Keep the "[R] " tag on the name column in step with the rare flag: added when a spawn is
+        // (or becomes) a detected rare, removed when it stops being one (it died).
+        private static void ApplyRareTag(ListViewItem item, bool isRare)
+        {
+            var tagged = item.Text.StartsWith(RareTag, StringComparison.Ordinal);
+            if (isRare && !tagged)
+            {
+                item.Text = RareTag + item.Text;
+            }
+            else if (!isRare && tagged)
+            {
+                item.Text = item.Text.Substring(RareTag.Length);
+            }
+        }
+
         // Bold the spawn's list row when it matches an alert filter; plain otherwise.
         private static void ApplyAlertFont(ListViewItem item, Spawninfo si)
         {
@@ -1117,6 +1147,7 @@ namespace myseq
                 Tag = si                            // back-reference for the alert-priority sorter
             };
             ApplyAlertFont(listViewItem, si);       // bold row when the mob matches an alert filter
+            ApplyRareTag(listViewItem, si.IsRare);  // "[R] " in front of detected rares
 
             // Create a list of subitems with formatted values and add them in one go
             var subItems = new List<string>
@@ -1332,9 +1363,22 @@ namespace myseq
             NewGroundItems.Clear();
         }
 
+        // Set when an already-listed spawn gains or loses an alert state (e.g. a rare dies), so the next
+        // ProcessSpawnList re-sorts even though no new rows arrived.
+        private bool resortPending;
+
         public void ProcessSpawnList(ListViewPanel SpawnList)
         {
-            if (NewSpawns.Count == 0) return;
+            if (NewSpawns.Count == 0)
+            {
+                if (resortPending)
+                {
+                    resortPending = false;
+                    SpawnList?.listView?.Sort();
+                }
+                return;
+            }
+            resortPending = false;
             try
             {
                 if (Zoning)

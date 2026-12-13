@@ -160,6 +160,17 @@ private:
 	// Zero (default / live EQ) = SpawnHeaderAddr points directly at a spawn, prev-walk as usual.
 	QWORD spawnListHop;
 
+	// EQL: static std::vector<int> of the spawn ids of the rare creatures still alive in the zone
+	// (the in-game map's rare markers come from it). RareListAddr is the vector's begin pointer;
+	// end follows at +8. Zero (key absent) = feature off. Re-read once per spawns request.
+	QWORD rareListAddr;
+
+	vector<UINT> rareIds;
+
+	void loadRareList(MemReaderInterface* mr_intf);
+
+	bool isRare(UINT spawnId) const;
+
 	bool quickInfo;
 
 	string zoneName;
