@@ -34,8 +34,9 @@ SETUP
 MAPS (not included)
   This build ships without maps. To see the zone drawn under the spawns, put EQ map .txt files in a
   'maps' folder next to MySEQ.exe. You can organize multiple sets as sub-folders and switch between
-  them from the  Map > Use Map Pack  menu. Map files are widely available online; they are not
-  distributed here.
+  them from the  Map > Use Map Pack  menu. Or use  Map > Select Install Location...  and pick your
+  EverQuest Legends folder to use the game's own 'maps' folder (and its sub-folder packs) in place.
+  Map files are widely available online; they are not distributed here.
 
 NOTES
   - Requires Windows 10/11 (.NET Framework 4.8 is built in). Run the client on the same PC as the game.
