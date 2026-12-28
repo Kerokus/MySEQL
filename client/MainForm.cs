@@ -1852,6 +1852,76 @@ namespace myseq
             ReloadCurrentMap();
         }
 
+        // Point the map folder at the game install's own "maps" folder, so maps and any
+        // third-party packs (its sub-folders) are used in place instead of copied over.
+        private void MnuMapInstallLocation_Click(object sender, EventArgs e)
+        {
+            using (var dlg = new FolderBrowserDialog
+            {
+                Description = "Select your EverQuest Legends install folder (the one containing the \"maps\" folder).",
+                ShowNewFolderButton = false
+            })
+            {
+                var cur = Settings.Default.MapDir;
+                if (!string.IsNullOrEmpty(cur) && Directory.Exists(cur))
+                {
+                    // Start at the install root when we're already pointed at <install>\maps.
+                    dlg.SelectedPath = string.Equals(Path.GetFileName(cur.TrimEnd('\\', '/')), "maps", StringComparison.OrdinalIgnoreCase)
+                        ? Path.GetDirectoryName(cur.TrimEnd('\\', '/'))
+                        : cur;
+                }
+
+                if (dlg.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                var chosen = dlg.SelectedPath.TrimEnd('\\', '/');
+                string mapsDir;
+                if (Directory.Exists(Path.Combine(chosen, "maps")))
+                {
+                    mapsDir = Path.Combine(chosen, "maps");
+                }
+                else if (string.Equals(Path.GetFileName(chosen), "maps", StringComparison.OrdinalIgnoreCase))
+                {
+                    mapsDir = chosen; // user picked the maps folder itself
+                }
+                else
+                {
+                    MessageBox.Show(this,
+                        $"No \"maps\" folder was found in:\n{chosen}\n\nSelect the game's install folder (the one that contains \"maps\").",
+                        "Select Install Location", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                SetMapDir(mapsDir);
+            }
+        }
+
+        // Go back to the maps folder that sits next to MySEQ.exe.
+        private void MnuMapUseLocalFolder_Click(object sender, EventArgs e)
+        {
+            var local = FileOps.StartPath("maps");
+            Directory.CreateDirectory(local);
+            SetMapDir(local);
+        }
+
+        private void SetMapDir(string mapsDir)
+        {
+            Settings.Default.MapDir = mapsDir;
+
+            // The active pack may not exist under the new folder; fall back to Default.
+            var pack = Settings.Default.MapPack;
+            if (!string.IsNullOrEmpty(pack) && !pack.Equals(FileOps.DefaultMapPack, StringComparison.OrdinalIgnoreCase)
+                && !Directory.Exists(Path.Combine(mapsDir, pack)))
+            {
+                Settings.Default.MapPack = FileOps.DefaultMapPack;
+            }
+
+            Settings.Default.Save();
+            ReloadCurrentMap();
+        }
+
         // Re-load the current zone's map from the (possibly just-switched) pack folder.
         private void ReloadCurrentMap()
         {

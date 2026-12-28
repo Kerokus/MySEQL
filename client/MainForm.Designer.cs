@@ -170,6 +170,8 @@ namespace myseq
             this.mnuAutoExpand = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuMapPack = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuMapReset = new System.Windows.Forms.ToolStripMenuItem();
+            this.mnuMapInstallLocation = new System.Windows.Forms.ToolStripMenuItem();
+            this.mnuMapUseLocalFolder = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuHelpMain = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuAbout = new System.Windows.Forms.ToolStripMenuItem();
             this.helpToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1035,6 +1037,8 @@ namespace myseq
             this.mnuAutoExpand,
             toolStripSeparator13,
             this.mnuMapPack,
+            this.mnuMapInstallLocation,
+            this.mnuMapUseLocalFolder,
             this.mnuMapReset});
             this.mnuMapSettingsMain.Name = "mnuMapSettingsMain";
             this.mnuMapSettingsMain.Size = new System.Drawing.Size(43, 20);
@@ -1439,6 +1443,22 @@ namespace myseq
             this.mnuMapPack.Text = "Use Map Pack";
             this.mnuMapPack.ToolTipText = "Switch between map sets (sub-folders of the maps directory).";
             this.mnuMapPack.DropDownOpening += new System.EventHandler(this.MnuMapPack_DropDownOpening);
+            //
+            // mnuMapInstallLocation
+            //
+            this.mnuMapInstallLocation.Name = "mnuMapInstallLocation";
+            this.mnuMapInstallLocation.Size = new System.Drawing.Size(195, 22);
+            this.mnuMapInstallLocation.Text = "Select Install Location...";
+            this.mnuMapInstallLocation.ToolTipText = "Load maps (and map packs) straight from the game install's maps folder.";
+            this.mnuMapInstallLocation.Click += new System.EventHandler(this.MnuMapInstallLocation_Click);
+            //
+            // mnuMapUseLocalFolder
+            //
+            this.mnuMapUseLocalFolder.Name = "mnuMapUseLocalFolder";
+            this.mnuMapUseLocalFolder.Size = new System.Drawing.Size(195, 22);
+            this.mnuMapUseLocalFolder.Text = "Use MySEQL Maps Folder";
+            this.mnuMapUseLocalFolder.ToolTipText = "Load maps from the maps folder next to MySEQ.exe.";
+            this.mnuMapUseLocalFolder.Click += new System.EventHandler(this.MnuMapUseLocalFolder_Click);
             //
             // mnuMapReset
             //
@@ -2673,6 +2693,8 @@ namespace myseq
         private ToolStripMenuItem mnuKeepCentered;
         private ToolStripMenuItem mnuAutoExpand;
         private ToolStripMenuItem mnuMapReset;
+        private ToolStripMenuItem mnuMapInstallLocation;
+        private ToolStripMenuItem mnuMapUseLocalFolder;
         private ToolStripMenuItem mnuMapPack;
         private ToolStripMenuItem mnuHelpMain;
         private ToolStripMenuItem mnuAbout;
